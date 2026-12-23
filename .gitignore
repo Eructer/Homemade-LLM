@@ -6,6 +6,10 @@ __pycache__/
 # C extensions
 *.so
 fineweb-10bt
+*.npy
+*.txt
+*.json
+*.npz
 # Distribution / packaging
 .Python
 build/
