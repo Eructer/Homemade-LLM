@@ -67,7 +67,9 @@ class GPT:
         h = self.embedding.forward(ids) + self.positions[: ids.shape[1]]
         mask = MultiHeadAttention.causal_mask(ids.shape[1])
         for block in self.blocks:
-            h = block.forward(h, mask)
+            # Looping Tranformer?
+            for i in range(0, 4):
+                h = block.forward(h, mask)
         self._probs = self.output.forward(self.final_norm.forward(h))
         return self._probs
 
