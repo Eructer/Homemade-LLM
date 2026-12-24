@@ -15,6 +15,7 @@ class GPTConfig:
     num_heads: int = 4
     num_layers: int = 2
     block_size: int = 128      # the longest context the model can read (positions it has encodings for)
+    num_loops: int = 4        # how many times the looping blocks (index 1 .. num_layers-2) are applied
     seed: int = 0
 
 
@@ -66,10 +67,20 @@ class GPT:
             raise ValueError(f"Sequence length {ids.shape[1]} exceeds block_size {self.config.block_size}")
         h = self.embedding.forward(ids) + self.positions[: ids.shape[1]]
         mask = MultiHeadAttention.causal_mask(ids.shape[1])
-        for block in self.blocks:
-            # Looping Tranformer?
-            for i in range(0, 4):
+
+
+        # Looping transformer: first block processes once, middle blocks loop, last block once
+        if len(self.blocks) > 2:
+            h = self.blocks[0].forward(h, mask)
+            for _ in range(self.config.num_loops):
+                for block in self.blocks[1:-1]:
+                    h = block.forward(h, mask)
+            h = self.blocks[-1].forward(h, mask)
+        else:
+            for block in self.blocks:
                 h = block.forward(h, mask)
+
+                
         self._probs = self.output.forward(self.final_norm.forward(h))
         return self._probs
 
@@ -91,9 +102,17 @@ class GPT:
         d_logits /= targets.size
 
         d = self.final_norm.backward(self.output.backward(d_logits, learning_rate), learning_rate)
-        for block in reversed(self.blocks):
-            d = block.backward(d, learning_rate)
-        self.embedding.backward(d, learning_rate)  # position encodings are fixed: gradient passes through
+        # Reverse the loop: first block, then looping blocks in reverse order, then middle blocks, then first block again
+        if len(self.blocks) > 2:
+            d = self.blocks[-1].backward(d, learning_rate)
+            for _ in range(self.config.num_loops):
+                for block in reversed(self.blocks[1:-1]):
+                    d = block.backward(d, learning_rate)
+            d = self.blocks[0].backward(d, learning_rate)
+        else:
+            for block in reversed(self.blocks):
+                d = block.backward(d, learning_rate)
+        self.embedding.backward(d, learning_rate)
 
     # --------------------------------------------------------------- generation
 

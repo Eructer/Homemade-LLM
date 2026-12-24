@@ -101,6 +101,7 @@ def main():
     ap.add_argument("--d-model", type=int, default=64)
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--loops", type=int, default=4)
     ap.add_argument("--lr", type=float, default=3e-3)
     ap.add_argument("--warmup", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
@@ -120,7 +121,7 @@ def main():
         model, start = load_checkpoint(a.out)
         print(f"resumed {a.out} at step {start}")
     else:
-        model = GPT(GPTConfig(vocab_size=len(vocab), d_model=a.d_model, num_heads=a.heads, num_layers=a.layers,
+        model = GPT(GPTConfig(vocab_size=len(vocab), d_model=a.d_model, num_heads=a.heads, num_layers=a.layers, num_loops=a.loops,
                               block_size=a.block_size, seed=a.seed))
         start = 0
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
